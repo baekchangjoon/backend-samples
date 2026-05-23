@@ -96,6 +96,11 @@ class CrashControllerIntegrationTests {
 			DataSourceTransactionManagerAutoConfiguration.class, HibernateJpaAutoConfiguration.class })
 	static class TestConfiguration {
 
+		@org.springframework.context.annotation.Bean
+		public org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer webSecurityCustomizer() {
+			return (web) -> web.ignoring().requestMatchers("/**");
+		}
+
 	}
 
 }
