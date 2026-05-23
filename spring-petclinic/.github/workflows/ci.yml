@@ -1,0 +1,93 @@
+name: Spring PetClinic CI with Swagger Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  gradle-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and Test with Gradle
+        run: ./gradlew build
+
+      - name: Run App in Background (Gradle)
+        run: |
+          nohup ./gradlew bootRun -x processAot > gradle-app.log 2>&1 &
+          echo "Gradle application starting in background..."
+
+      - name: Verify Swagger UI Accessibility (Gradle)
+        run: |
+          echo "Waiting for Spring Boot application to start..."
+          SUCCESS=false
+          for i in {1..30}; do
+            if curl -s -f http://localhost:8080/swagger-ui/index.html > /dev/null; then
+              echo "Swagger UI is successfully accessible!"
+              SUCCESS=true
+              break
+            fi
+            echo "Retrying in 2 seconds... ($i/30)"
+            sleep 2
+          done
+          
+          if [ "$SUCCESS" = false ]; then
+            echo "Error: Swagger UI is not accessible."
+            echo "=== Application Log ==="
+            cat gradle-app.log
+            exit 1
+          fi
+
+  maven-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build and Test with Maven
+        run: ./mvnw clean verify
+
+      - name: Run App in Background (Maven)
+        run: |
+          nohup ./mvnw spring-boot:run > maven-app.log 2>&1 &
+          echo "Maven application starting in background..."
+
+      - name: Verify Swagger UI Accessibility (Maven)
+        run: |
+          echo "Waiting for Spring Boot application to start..."
+          SUCCESS=false
+          for i in {1..30}; do
+            if curl -s -f http://localhost:8080/swagger-ui/index.html > /dev/null; then
+              echo "Swagger UI is successfully accessible!"
+              SUCCESS=true
+              break
+            fi
+            echo "Retrying in 2 seconds... ($i/30)"
+            sleep 2
+          done
+          
+          if [ "$SUCCESS" = false ]; then
+            echo "Error: Swagger UI is not accessible."
+            echo "=== Application Log ==="
+            cat maven-app.log
+            exit 1
+          fi

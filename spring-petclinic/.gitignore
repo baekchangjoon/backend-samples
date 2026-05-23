@@ -46,3 +46,8 @@ out/
 _site/
 *.css
 !petclinic.css
+
+### Antigravity CLI and log files ###
+.antigravitycli/
+*.log
+
