@@ -91,6 +91,11 @@ tasks.register('blackboxTest', Test) {
   systemProperty 'junit.jupiter.execution.parallel.mode.classes.default', 'concurrent'
   systemProperty 'junit.jupiter.execution.parallel.config.strategy', 'fixed'
   systemProperty 'junit.jupiter.execution.parallel.config.fixed.parallelism', '8'
+  // Forward the parallel-per-test-coverage control endpoint when provided, so per-test coverage
+  // routing activates (see PerTestCoverageExtension); absent, the suite runs exactly as before.
+  if (System.getProperty('pjacoco.control-url') != null) {
+    systemProperty 'pjacoco.control-url', System.getProperty('pjacoco.control-url')
+  }
   // The target server state is external, so never treat results as up-to-date.
   outputs.upToDateWhen { false }
 }

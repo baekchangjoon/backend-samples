@@ -10,6 +10,7 @@ import io.restassured.specification.RequestSpecification;
 import org.apache.http.impl.client.DefaultHttpClient;
 import org.apache.http.impl.conn.PoolingClientConnectionManager;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import static io.restassured.RestAssured.given;
 
@@ -41,6 +42,7 @@ import static io.restassured.RestAssured.given;
  * </pre>
  */
 @Tag("blackbox")
+@ExtendWith(PerTestCoverageExtension.class)
 abstract class ApiBlackBoxTestSupport {
 
 	protected static final String DEFAULT_BASE_URL = "http://localhost:8080";
