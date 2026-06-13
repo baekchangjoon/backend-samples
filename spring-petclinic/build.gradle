@@ -29,6 +29,8 @@ ext.springJavaformatCheckstyleVersion = "0.0.47"
 ext.webjarsLocatorLiteVersion = "1.1.2"
 ext.webjarsFontawesomeVersion = "4.7.0"
 ext.webjarsBootstrapVersion = "5.3.8"
+// REST Assured 5.5.x needs Groovy 4.x; Spring Boot 4 manages Groovy 5, which breaks it.
+ext['groovy.version'] = "4.0.27"
 
 dependencies {
   implementation 'org.springframework.boot:spring-boot-starter-cache'
@@ -59,12 +61,38 @@ dependencies {
   testImplementation 'org.springframework.boot:spring-boot-docker-compose'
   testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
   testImplementation 'org.testcontainers:testcontainers-mysql'
+  testImplementation 'io.rest-assured:rest-assured:5.5.1'
   checkstyle "io.spring.javaformat:spring-javaformat-checkstyle:${springJavaformatCheckstyleVersion}"
   checkstyle "com.puppycrawl.tools:checkstyle:${checkstyleVersion}"
 }
 
 tasks.named('test') {
-  useJUnitPlatform()
+  useJUnitPlatform {
+    // Out-of-process black-box tests need a running server; keep them out of the unit-test run.
+    excludeTags 'blackbox'
+  }
+}
+
+// Runs only the out-of-process REST Assured black-box tests against an already-running server.
+// Usage: ./gradlew blackboxTest -Dpetclinic.base-url=http://localhost:8080
+tasks.register('blackboxTest', Test) {
+  description = 'Runs out-of-process black-box API tests against a running PetClinic server.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform {
+    includeTags 'blackbox'
+  }
+  systemProperty 'petclinic.base-url', System.getProperty('petclinic.base-url', 'http://localhost:8080')
+  // Run the suite in parallel (concurrent classes and methods) to surface server-side
+  // concurrency problems. Scoped to this task only; the regular `test` task is untouched.
+  systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
+  systemProperty 'junit.jupiter.execution.parallel.mode.default', 'concurrent'
+  systemProperty 'junit.jupiter.execution.parallel.mode.classes.default', 'concurrent'
+  systemProperty 'junit.jupiter.execution.parallel.config.strategy', 'fixed'
+  systemProperty 'junit.jupiter.execution.parallel.config.fixed.parallelism', '8'
+  // The target server state is external, so never treat results as up-to-date.
+  outputs.upToDateWhen { false }
 }
 
 checkstyle {

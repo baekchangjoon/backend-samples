@@ -31,6 +31,12 @@
     <maven-checkstyle.version>3.6.0</maven-checkstyle.version>
     <nohttp-checkstyle.version>0.0.11</nohttp-checkstyle.version>
     <spring-format.version>0.0.47</spring-format.version>
+    <rest-assured.version>5.5.1</rest-assured.version>
+    <!-- REST Assured 5.5.x needs Groovy 4.x; Spring Boot 4 manages Groovy 5, which breaks it. -->
+    <groovy.version>4.0.27</groovy.version>
+
+    <!-- Default target for the out-of-process black-box tests; override with -Dpetclinic.base-url=... -->
+    <petclinic.base-url>http://localhost:8080</petclinic.base-url>
   </properties>
 
   <licenses>
@@ -182,10 +188,24 @@
       <artifactId>testcontainers-mysql</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>io.rest-assured</groupId>
+      <artifactId>rest-assured</artifactId>
+      <version>${rest-assured.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
     <plugins>
+      <plugin>
+        <!-- Keep out-of-process black-box tests out of the regular unit-test run -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <excludedGroups>blackbox</excludedGroups>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-enforcer-plugin</artifactId>
@@ -317,6 +337,43 @@
     </plugins>
   </build>
   <profiles>
+    <profile>
+      <!--
+        Runs ONLY the out-of-process REST Assured black-box tests against an already-running
+        server. Usage: ./mvnw test -Pblackbox -Dpetclinic.base-url=http://localhost:8080
+      -->
+      <id>blackbox</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <excludedGroups combine.self="override"></excludedGroups>
+              <groups>blackbox</groups>
+              <!-- The black-box tests use the *IT suffix, which Surefire does not scan by default -->
+              <includes>
+                <include>**/*IT.java</include>
+              </includes>
+              <systemPropertyVariables>
+                <petclinic.base-url>${petclinic.base-url}</petclinic.base-url>
+              </systemPropertyVariables>
+              <!-- Run the suite in parallel (concurrent classes and methods) to surface
+                   server-side concurrency problems. Scoped to this profile only. -->
+              <properties>
+                <configurationParameters>
+                  junit.jupiter.execution.parallel.enabled=true
+                  junit.jupiter.execution.parallel.mode.default=concurrent
+                  junit.jupiter.execution.parallel.mode.classes.default=concurrent
+                  junit.jupiter.execution.parallel.config.strategy=fixed
+                  junit.jupiter.execution.parallel.config.fixed.parallelism=8
+                </configurationParameters>
+              </properties>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
     <profile>
       <id>css</id>
       <build>
