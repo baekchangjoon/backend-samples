@@ -88,6 +88,45 @@ docker compose up postgres
 
 At development time we recommend you use the test applications set up as `main()` methods in `PetClinicIntegrationTests` (using the default H2 database and also adding Spring Boot Devtools), `MySqlTestApplication` and `PostgresIntegrationTests`. These are set up so that you can run the apps in your IDE to get fast feedback and also run the same classes as integration tests against the respective database. The MySql integration tests use Testcontainers to start the database in a Docker container, and the Postgres tests use Docker Compose to do the same thing.
 
+## Per-test-case coverage for the black-box API tests
+
+The `@Tag("blackbox")` API tests (see
+[their README](src/test/java/org/springframework/samples/petclinic/api/README.md)) run out-of-process
+and in parallel. Attaching the
+[parallel-per-test-coverage](https://github.com/baekchangjoon/parallel-per-test-coverage) java agent to
+the running app yields **one vanilla-JaCoCo `.exec` per test case**, correctly attributed even under
+parallel execution. The opt-in `PerTestCoverageExtension` propagates the `test.id` via an OpenTelemetry
+baggage header and drives the agent's control endpoint; it activates only when `-Dpjacoco.control-url`
+is set, so the normal black-box run is unchanged. Assumes both repos are cloned as siblings under one
+parent directory.
+
+```bash
+# Run from the directory that contains both clones (siblings).
+
+# 1) Build the coverage agent (JDK 17+ to run Gradle; the jar itself targets Java 8).
+( cd parallel-per-test-coverage && JAVA_HOME=<jdk17+> ./gradlew shadowJar )
+#   → parallel-per-test-coverage/build/libs/jacocoagent-parallel.jar
+
+# 2) Build spring-petclinic from source, then start it with the agent attached.
+#    includes = the app's packages; the Spring Boot 4 jakarta.servlet / Tomcat 11 stack is supported.
+( cd spring-petclinic && ./gradlew bootJar )
+java -javaagent:"$PWD/parallel-per-test-coverage/build/libs/jacocoagent-parallel.jar=destfile=/tmp/petclinic-coverage,port=6310,includes=org.springframework.samples.petclinic.*" \
+     -jar "$PWD/spring-petclinic/build/libs/spring-petclinic-4.0.0-SNAPSHOT.jar"
+
+# 3) In another shell, run the parallel black-box suite with per-test coverage routing on.
+( cd spring-petclinic && ./gradlew blackboxTest \
+    -Dpetclinic.base-url=http://localhost:8080 \
+    -Dpjacoco.control-url=http://127.0.0.1:6310 )
+#   → /tmp/petclinic-coverage/<Class#method>.exec   (one vanilla-JaCoCo .exec per test case)
+
+# 4) Report any single test's coverage with standard jacoco tooling.
+#    jacococli = org.jacoco:org.jacoco.cli:0.8.12:nodeps (download from Maven Central).
+java -jar jacococli.jar report "/tmp/petclinic-coverage/OwnerApiBlackBoxIT#getOwnerById.exec" \
+    --classfiles spring-petclinic/build/classes/java/main \
+    --sourcefiles spring-petclinic/src/main/java \
+    --html /tmp/cov-OwnerGetById
+```
+
 ## Compiling the CSS
 
 There is a `petclinic.css` in `src/main/resources/static/resources/css`. It was generated from the `petclinic.scss` source, combined with the [Bootstrap](https://getbootstrap.com/) library. If you make changes to the `scss`, or upgrade Bootstrap, you will need to re-compile the CSS resources using the Maven profile "css", i.e. `./mvnw package -P css`. There is no build profile for Gradle to compile the CSS.
