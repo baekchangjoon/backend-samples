@@ -51,7 +51,8 @@ class ReservationServiceTest {
 		assertThat(saved.getId()).isEqualTo(42);
 		assertThat(saved.getStatus()).isEqualTo(ReservationStatus.PENDING);
 		assertThat(saved.getCreatedAt()).isNotNull();
-		// WELCOME10 grants +100 loyalty (solvable branch); floorMod("WELCOME10".hashCode(),7)==4
+		// WELCOME10 grants +100 loyalty (solvable branch);
+		// floorMod("WELCOME10".hashCode(),7)==4
 		// so the +50 hash bonus does NOT apply here. 0 + 100 = 100.
 		assertThat(saved.getLoyaltyPoints()).isEqualTo(100);
 	}

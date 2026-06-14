@@ -79,14 +79,14 @@ class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
 			.statusCode(200)
 			.body("status", equalTo("CONFIRMED"));
 
-		authenticated().body(Map.of("status", "CANCELLED")).when().put("/api/reservations/{id}", id).then()
-			.statusCode(200).body("status", equalTo("CANCELLED"));
-
-		authenticated().queryParam("confirm", true)
+		authenticated().body(Map.of("status", "CANCELLED"))
 			.when()
-			.delete("/api/reservations/{id}", id)
+			.put("/api/reservations/{id}", id)
 			.then()
-			.statusCode(204);
+			.statusCode(200)
+			.body("status", equalTo("CANCELLED"));
+
+		authenticated().queryParam("confirm", true).when().delete("/api/reservations/{id}", id).then().statusCode(204);
 
 		authenticated().when().get("/api/reservations/{id}", id).then().statusCode(404);
 	}
@@ -94,10 +94,7 @@ class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
 	@Test
 	@DisplayName("GET /api/reservations without a token is rejected")
 	void listingRequiresAuthentication() {
-		given().when()
-			.get("/api/reservations")
-			.then()
-			.statusCode(anyOf(is(401), is(403)));
+		given().when().get("/api/reservations").then().statusCode(anyOf(is(401), is(403)));
 	}
 
 	@Test
