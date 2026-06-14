@@ -1346,6 +1346,11 @@ class ReservationApiIntegrationTests {
 }
 ```
 
+> **Spring Boot 4 adaptations (required — the plan code above targets the Boot 3 API):**
+> - `TestRestTemplate` lives at `org.springframework.boot.resttestclient.TestRestTemplate` in Boot 4 (not `...test.web.client...`), and the class needs `@AutoConfigureTestRestTemplate` (mirror the existing `system/CrashControllerIntegrationTests.java`).
+> - `HttpStatus.UNPROCESSABLE_ENTITY` is a deprecated alias distinct from `UNPROCESSABLE_CONTENT` in Spring 7, so assert 422 via `assertThat(resp.getStatusCode().value()).isEqualTo(422)` (the 422 response itself is correct).
+> - Hardening applied after review: assert the POST returned 201 before reading its `id`; assert the CANCELLED body before DELETE; use a non-seeded id (`999999`) for the no-token test; build the invalid-email body from `validCreateBody(...)` rather than re-listing fields.
+
 - [ ] **Step 2: Run the integration tests**
 
 Run: `JAVA_HOME=/Users/changjoonbaek/Library/Java/JavaVirtualMachines/corretto-17.0.18/Contents/Home ./gradlew test --tests "*ReservationApiIntegrationTests" -q`
