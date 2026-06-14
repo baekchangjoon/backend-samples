@@ -406,14 +406,14 @@ CREATE TABLE IF NOT EXISTS reservations (
 ) engine=InnoDB;
 ```
 
-- [ ] **Step 4: MySQL seed** — append to `db/mysql/data.sql` (same 5 rows; MySQL accepts the same literal syntax without the `DATE`/`TIMESTAMP` keywords):
+- [ ] **Step 4: MySQL seed** — append to `db/mysql/data.sql` (use `INSERT IGNORE` with explicit ids 1-5 to match the file's existing idempotent convention):
 
 ```sql
-INSERT INTO reservations VALUES (default, 'Leo', 'george.franklin@example.com', 'WELCOME10', 101, 3, 1, 0, 'BASIC', 200.0, '2099-06-01', 'PENDING', '2099-01-01 10:00:00');
-INSERT INTO reservations VALUES (default, 'Basil', 'betty.davis@example.com', NULL, 201, 5, 2, 600, 'VIP', 900.0, '2099-07-01', 'CONFIRMED', '2099-01-02 10:00:00');
-INSERT INTO reservations VALUES (default, 'Rosy', 'eduardo.rodriquez@example.com', NULL, 305, 2, 1, 120, 'PREMIUM', 250.0, '2099-08-01', 'CHECKED_IN', '2099-01-03 10:00:00');
-INSERT INTO reservations VALUES (default, 'Jewel', 'harold.davis@example.com', NULL, 110, 7, 3, 50, 'BASIC', 450.0, '2099-09-01', 'CANCELLED', '2099-01-04 10:00:00');
-INSERT INTO reservations VALUES (default, 'Max', 'jean.coleman@example.com', 'SUMMER', 410, 1, 1, 0, 'PREMIUM', 120.0, '2099-10-01', 'PENDING', '2099-01-05 10:00:00');
+INSERT IGNORE INTO reservations VALUES (1, 'Leo', 'george.franklin@example.com', 'WELCOME10', 101, 3, 1, 0, 'BASIC', 200.0, '2099-06-01', 'PENDING', '2099-01-01 10:00:00');
+INSERT IGNORE INTO reservations VALUES (2, 'Basil', 'betty.davis@example.com', NULL, 201, 5, 2, 600, 'VIP', 900.0, '2099-07-01', 'CONFIRMED', '2099-01-02 10:00:00');
+INSERT IGNORE INTO reservations VALUES (3, 'Rosy', 'eduardo.rodriquez@example.com', NULL, 305, 2, 1, 120, 'PREMIUM', 250.0, '2099-08-01', 'CHECKED_IN', '2099-01-03 10:00:00');
+INSERT IGNORE INTO reservations VALUES (4, 'Jewel', 'harold.davis@example.com', NULL, 110, 7, 3, 50, 'BASIC', 450.0, '2099-09-01', 'CANCELLED', '2099-01-04 10:00:00');
+INSERT IGNORE INTO reservations VALUES (5, 'Max', 'jean.coleman@example.com', 'SUMMER', 410, 1, 1, 0, 'PREMIUM', 120.0, '2099-10-01', 'PENDING', '2099-01-05 10:00:00');
 ```
 
 - [ ] **Step 5: Postgres schema** — append to `db/postgres/schema.sql`:
@@ -437,14 +437,14 @@ CREATE TABLE IF NOT EXISTS reservations (
 CREATE INDEX ON reservations (room_number);
 ```
 
-- [ ] **Step 6: Postgres seed** — append to `db/postgres/data.sql` (same 5 rows, Postgres literal syntax):
+- [ ] **Step 6: Postgres seed** — append to `db/postgres/data.sql` (use the `INSERT ... SELECT ... WHERE NOT EXISTS` guard with an explicit column list to match the file's existing idempotent convention):
 
 ```sql
-INSERT INTO reservations VALUES (default, 'Leo', 'george.franklin@example.com', 'WELCOME10', 101, 3, 1, 0, 'BASIC', 200.0, DATE '2099-06-01', 'PENDING', TIMESTAMP '2099-01-01 10:00:00');
-INSERT INTO reservations VALUES (default, 'Basil', 'betty.davis@example.com', NULL, 201, 5, 2, 600, 'VIP', 900.0, DATE '2099-07-01', 'CONFIRMED', TIMESTAMP '2099-01-02 10:00:00');
-INSERT INTO reservations VALUES (default, 'Rosy', 'eduardo.rodriquez@example.com', NULL, 305, 2, 1, 120, 'PREMIUM', 250.0, DATE '2099-08-01', 'CHECKED_IN', TIMESTAMP '2099-01-03 10:00:00');
-INSERT INTO reservations VALUES (default, 'Jewel', 'harold.davis@example.com', NULL, 110, 7, 3, 50, 'BASIC', 450.0, DATE '2099-09-01', 'CANCELLED', TIMESTAMP '2099-01-04 10:00:00');
-INSERT INTO reservations VALUES (default, 'Max', 'jean.coleman@example.com', 'SUMMER', 410, 1, 1, 0, 'PREMIUM', 120.0, DATE '2099-10-01', 'PENDING', TIMESTAMP '2099-01-05 10:00:00');
+INSERT INTO reservations (pet_name, owner_email, promo_code, room_number, nights, animal_count, loyalty_points, price_tier, deposit_amount, check_in_date, status, created_at) SELECT 'Leo', 'george.franklin@example.com', 'WELCOME10', 101, 3, 1, 0, 'BASIC', 200.0, DATE '2099-06-01', 'PENDING', TIMESTAMP '2099-01-01 10:00:00' WHERE NOT EXISTS (SELECT * FROM reservations WHERE id=1);
+INSERT INTO reservations (pet_name, owner_email, promo_code, room_number, nights, animal_count, loyalty_points, price_tier, deposit_amount, check_in_date, status, created_at) SELECT 'Basil', 'betty.davis@example.com', NULL, 201, 5, 2, 600, 'VIP', 900.0, DATE '2099-07-01', 'CONFIRMED', TIMESTAMP '2099-01-02 10:00:00' WHERE NOT EXISTS (SELECT * FROM reservations WHERE id=2);
+INSERT INTO reservations (pet_name, owner_email, promo_code, room_number, nights, animal_count, loyalty_points, price_tier, deposit_amount, check_in_date, status, created_at) SELECT 'Rosy', 'eduardo.rodriquez@example.com', NULL, 305, 2, 1, 120, 'PREMIUM', 250.0, DATE '2099-08-01', 'CHECKED_IN', TIMESTAMP '2099-01-03 10:00:00' WHERE NOT EXISTS (SELECT * FROM reservations WHERE id=3);
+INSERT INTO reservations (pet_name, owner_email, promo_code, room_number, nights, animal_count, loyalty_points, price_tier, deposit_amount, check_in_date, status, created_at) SELECT 'Jewel', 'harold.davis@example.com', NULL, 110, 7, 3, 50, 'BASIC', 450.0, DATE '2099-09-01', 'CANCELLED', TIMESTAMP '2099-01-04 10:00:00' WHERE NOT EXISTS (SELECT * FROM reservations WHERE id=4);
+INSERT INTO reservations (pet_name, owner_email, promo_code, room_number, nights, animal_count, loyalty_points, price_tier, deposit_amount, check_in_date, status, created_at) SELECT 'Max', 'jean.coleman@example.com', 'SUMMER', 410, 1, 1, 0, 'PREMIUM', 120.0, DATE '2099-10-01', 'PENDING', TIMESTAMP '2099-01-05 10:00:00' WHERE NOT EXISTS (SELECT * FROM reservations WHERE id=5);
 ```
 
 - [ ] **Step 7: Verify the app boots with the new schema (H2)**
