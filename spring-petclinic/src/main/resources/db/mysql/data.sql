@@ -52,8 +52,8 @@ INSERT IGNORE INTO visits VALUES (2, 8, '2011-03-04', 'rabies shot');
 INSERT IGNORE INTO visits VALUES (3, 8, '2009-06-04', 'neutered');
 INSERT IGNORE INTO visits VALUES (4, 7, '2008-09-04', 'spayed');
 
-INSERT INTO reservations VALUES (default, 'Leo', 'george.franklin@example.com', 'WELCOME10', 101, 3, 1, 0, 'BASIC', 200.0, '2099-06-01', 'PENDING', '2099-01-01 10:00:00');
-INSERT INTO reservations VALUES (default, 'Basil', 'betty.davis@example.com', NULL, 201, 5, 2, 600, 'VIP', 900.0, '2099-07-01', 'CONFIRMED', '2099-01-02 10:00:00');
-INSERT INTO reservations VALUES (default, 'Rosy', 'eduardo.rodriquez@example.com', NULL, 305, 2, 1, 120, 'PREMIUM', 250.0, '2099-08-01', 'CHECKED_IN', '2099-01-03 10:00:00');
-INSERT INTO reservations VALUES (default, 'Jewel', 'harold.davis@example.com', NULL, 110, 7, 3, 50, 'BASIC', 450.0, '2099-09-01', 'CANCELLED', '2099-01-04 10:00:00');
-INSERT INTO reservations VALUES (default, 'Max', 'jean.coleman@example.com', 'SUMMER', 410, 1, 1, 0, 'PREMIUM', 120.0, '2099-10-01', 'PENDING', '2099-01-05 10:00:00');
+INSERT IGNORE INTO reservations VALUES (1, 'Leo', 'george.franklin@example.com', 'WELCOME10', 101, 3, 1, 0, 'BASIC', 200.0, '2099-06-01', 'PENDING', '2099-01-01 10:00:00');
+INSERT IGNORE INTO reservations VALUES (2, 'Basil', 'betty.davis@example.com', NULL, 201, 5, 2, 600, 'VIP', 900.0, '2099-07-01', 'CONFIRMED', '2099-01-02 10:00:00');
+INSERT IGNORE INTO reservations VALUES (3, 'Rosy', 'eduardo.rodriquez@example.com', NULL, 305, 2, 1, 120, 'PREMIUM', 250.0, '2099-08-01', 'CHECKED_IN', '2099-01-03 10:00:00');
+INSERT IGNORE INTO reservations VALUES (4, 'Jewel', 'harold.davis@example.com', NULL, 110, 7, 3, 50, 'BASIC', 450.0, '2099-09-01', 'CANCELLED', '2099-01-04 10:00:00');
+INSERT IGNORE INTO reservations VALUES (5, 'Max', 'jean.coleman@example.com', 'SUMMER', 410, 1, 1, 0, 'PREMIUM', 120.0, '2099-10-01', 'PENDING', '2099-01-05 10:00:00');
