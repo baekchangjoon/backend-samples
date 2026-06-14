@@ -51,3 +51,9 @@ INSERT INTO visits (pet_id, visit_date, description) SELECT 7, '2010-03-04', 'ra
 INSERT INTO visits (pet_id, visit_date, description) SELECT 8, '2011-03-04', 'rabies shot' WHERE NOT EXISTS (SELECT * FROM visits WHERE id=2);
 INSERT INTO visits (pet_id, visit_date, description) SELECT 8, '2009-06-04', 'neutered' WHERE NOT EXISTS (SELECT * FROM visits WHERE id=3);
 INSERT INTO visits (pet_id, visit_date, description) SELECT 7, '2008-09-04', 'spayed' WHERE NOT EXISTS (SELECT * FROM visits WHERE id=4);
+
+INSERT INTO reservations VALUES (default, 'Leo', 'george.franklin@example.com', 'WELCOME10', 101, 3, 1, 0, 'BASIC', 200.0, DATE '2099-06-01', 'PENDING', TIMESTAMP '2099-01-01 10:00:00');
+INSERT INTO reservations VALUES (default, 'Basil', 'betty.davis@example.com', NULL, 201, 5, 2, 600, 'VIP', 900.0, DATE '2099-07-01', 'CONFIRMED', TIMESTAMP '2099-01-02 10:00:00');
+INSERT INTO reservations VALUES (default, 'Rosy', 'eduardo.rodriquez@example.com', NULL, 305, 2, 1, 120, 'PREMIUM', 250.0, DATE '2099-08-01', 'CHECKED_IN', TIMESTAMP '2099-01-03 10:00:00');
+INSERT INTO reservations VALUES (default, 'Jewel', 'harold.davis@example.com', NULL, 110, 7, 3, 50, 'BASIC', 450.0, DATE '2099-09-01', 'CANCELLED', TIMESTAMP '2099-01-04 10:00:00');
+INSERT INTO reservations VALUES (default, 'Max', 'jean.coleman@example.com', 'SUMMER', 410, 1, 1, 0, 'PREMIUM', 120.0, DATE '2099-10-01', 'PENDING', TIMESTAMP '2099-01-05 10:00:00');

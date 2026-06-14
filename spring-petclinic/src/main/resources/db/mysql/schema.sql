@@ -53,3 +53,20 @@ CREATE TABLE IF NOT EXISTS visits (
   description VARCHAR(255),
   FOREIGN KEY (pet_id) REFERENCES pets(id)
 ) engine=InnoDB;
+
+CREATE TABLE IF NOT EXISTS reservations (
+  id INT(4) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  pet_name VARCHAR(50),
+  owner_email VARCHAR(255),
+  promo_code VARCHAR(50),
+  room_number INT NOT NULL,
+  nights INT NOT NULL,
+  animal_count INT NOT NULL,
+  loyalty_points INT NOT NULL,
+  price_tier VARCHAR(20) NOT NULL,
+  deposit_amount DOUBLE NOT NULL,
+  check_in_date DATE NOT NULL,
+  status VARCHAR(20) NOT NULL,
+  created_at DATETIME NOT NULL,
+  INDEX(room_number)
+) engine=InnoDB;
