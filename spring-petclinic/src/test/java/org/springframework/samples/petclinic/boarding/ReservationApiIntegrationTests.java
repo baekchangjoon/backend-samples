@@ -85,6 +85,7 @@ class ReservationApiIntegrationTests {
 		ResponseEntity<Map> cancelled = rest.exchange(url("/api/reservations/" + id), HttpMethod.PUT,
 				new HttpEntity<>(Map.of("status", "CANCELLED"), authHeaders()), Map.class);
 		assertThat(cancelled.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(cancelled.getBody().get("status")).isEqualTo("CANCELLED");
 
 		// DELETE (CANCELLED, check-in far in the future) -> 204
 		ResponseEntity<Void> deleted = rest.exchange(url("/api/reservations/" + id + "?confirm=true"),
@@ -99,9 +100,8 @@ class ReservationApiIntegrationTests {
 
 	@Test
 	void createWithInvalidEmailIsRejected() {
-		Map<String, Object> body = Map.of("petName", "Rex", "ownerEmail", "not-an-email", "roomNumber", 130, "nights", 3,
-				"animalCount", 1, "loyaltyPoints", 0, "priceTier", "BASIC", "depositAmount", 200.0, "checkInDate",
-				LocalDate.now().plusDays(30).toString());
+		Map<String, Object> body = new java.util.HashMap<>(validCreateBody(130));
+		body.put("ownerEmail", "not-an-email");
 		ResponseEntity<Map> resp = rest.exchange(url("/api/reservations"), HttpMethod.POST,
 				new HttpEntity<>(body, authHeaders()), Map.class);
 		assertThat(resp.getStatusCode().value()).isEqualTo(422);
@@ -111,6 +111,7 @@ class ReservationApiIntegrationTests {
 	void deleteWithoutConfirmIsRejected() {
 		ResponseEntity<Map> created = rest.exchange(url("/api/reservations"), HttpMethod.POST,
 				new HttpEntity<>(validCreateBody(140), authHeaders()), Map.class);
+		assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 		Integer id = (Integer) created.getBody().get("id");
 		ResponseEntity<Map> resp = rest.exchange(url("/api/reservations/" + id), HttpMethod.DELETE,
 				new HttpEntity<>(authHeaders()), Map.class);
@@ -121,7 +122,7 @@ class ReservationApiIntegrationTests {
 	void requestWithoutTokenIsUnauthorized() {
 		HttpHeaders noAuth = new HttpHeaders();
 		noAuth.setContentType(MediaType.APPLICATION_JSON);
-		ResponseEntity<Map> resp = rest.exchange(url("/api/reservations/1"), HttpMethod.GET,
+		ResponseEntity<Map> resp = rest.exchange(url("/api/reservations/999999"), HttpMethod.GET,
 				new HttpEntity<>(noAuth), Map.class);
 		assertThat(resp.getStatusCode().value()).isIn(401, 403);
 	}
