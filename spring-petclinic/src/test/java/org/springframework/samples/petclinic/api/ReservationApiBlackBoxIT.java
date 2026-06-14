@@ -4,9 +4,11 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
@@ -17,6 +19,21 @@ import static org.hamcrest.Matchers.notNullValue;
  * ({@code /api/reservations}).
  */
 class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
+
+	private Integer createdId;
+
+	@AfterEach
+	void cleanupCreatedReservation() {
+		if (this.createdId != null) {
+			try {
+				authenticated().body(Map.of("status", "CANCELLED")).put("/api/reservations/{id}", this.createdId);
+				authenticated().queryParam("confirm", true).delete("/api/reservations/{id}", this.createdId);
+			}
+			catch (Exception ignored) {
+				// best-effort cleanup; ignore failures (row may already be gone)
+			}
+		}
+	}
 
 	private Map<String, Object> validBody(int roomNumber) {
 		Map<String, Object> body = new HashMap<>();
@@ -46,6 +63,7 @@ class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
 			.body("promoApplied", is(true))
 			.extract()
 			.path("id");
+		this.createdId = id;
 
 		authenticated().when()
 			.get("/api/reservations/{id}", id)
@@ -62,7 +80,7 @@ class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
 			.body("status", equalTo("CONFIRMED"));
 
 		authenticated().body(Map.of("status", "CANCELLED")).when().put("/api/reservations/{id}", id).then()
-			.statusCode(200);
+			.statusCode(200).body("status", equalTo("CANCELLED"));
 
 		authenticated().queryParam("confirm", true)
 			.when()
@@ -76,8 +94,7 @@ class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
 	@Test
 	@DisplayName("GET /api/reservations without a token is rejected")
 	void listingRequiresAuthentication() {
-		io.restassured.RestAssured.given()
-			.when()
+		given().when()
 			.get("/api/reservations")
 			.then()
 			.statusCode(anyOf(is(401), is(403)));
@@ -101,6 +118,7 @@ class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
 			.statusCode(201)
 			.extract()
 			.path("id");
+		this.createdId = id;
 
 		authenticated().when().delete("/api/reservations/{id}", id).then().statusCode(400);
 
@@ -111,7 +129,7 @@ class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
 	@Test
 	@DisplayName("GET /api/reservations/{unknown} returns 404")
 	void getMissingReturns404() {
-		authenticated().when().get("/api/reservations/{id}", 999999).then().statusCode(404);
+		authenticated().when().get("/api/reservations/{id}", 99999).then().statusCode(404);
 	}
 
 	@Test
