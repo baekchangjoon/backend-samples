@@ -11,7 +11,7 @@
 **Ground truth:** Branch classification (solvable vs hard) lives in `docs/superpowers/specs/2026-06-14-boarding-reservation-asm-z3-target-design.md`. Code stays unlabeled.
 
 **Conventions to follow:**
-- Apache license header on every new `src/main` file (copy from `model/BaseEntity.java`). Test files in this repo's `api` package omit the header (see existing `OwnerApiBlackBoxIT.java`); match the neighboring files.
+- Apache license header on every new `src/main` file (copy the 16-line header from `model/BaseEntity.java`). **New TEST files omit the license header** — all three test files in this plan (`ReservationServiceTest`, `ReservationApiIntegrationTests`, `ReservationApiBlackBoxIT`) have no header, matching existing tests like `OwnerApiBlackBoxIT.java`. The code blocks below already reflect this (main files include the header, test files do not). Checkstyle here is nohttp-only and does not enforce headers, so this is safe; Task 11 confirms.
 - Constructor injection, `jakarta.*`, package-private test classes.
 - Run gradle with `JAVA_HOME=/Users/changjoonbaek/Library/Java/JavaVirtualMachines/corretto-17.0.18/Contents/Home`.
 
@@ -354,7 +354,7 @@ git commit -m "feat(boarding): add Reservation JPA entity"
 
 > Seed dates are literal far-future values so they need no `now()` and stay deterministic. Tests never depend on seed ids — they create their own rows — so the seed is only for "GET list returns data".
 
-- [ ] **Step 1: H2 schema** — add to the TOP of `db/h2/schema.sql`, in the DROP block add `DROP TABLE reservations IF EXISTS;`, and append this CREATE after the existing tables:
+- [ ] **Step 1: H2 schema** — in `db/h2/schema.sql`, add `DROP TABLE reservations IF EXISTS;` as the FIRST line of the existing DROP block at the top of the file, then append this CREATE at the END of the file (after the `visits` table):
 
 ```sql
 CREATE TABLE reservations (
@@ -574,6 +574,15 @@ public final class ReservationExceptions {
 
 	}
 
+	/** Malformed request (shape/guard failure) → HTTP 400. */
+	public static class ReservationBadRequestException extends RuntimeException {
+
+		public ReservationBadRequestException(String message) {
+			super(message);
+		}
+
+	}
+
 }
 ```
 
@@ -729,6 +738,9 @@ class ReservationServiceTest {
 		assertThat(saved.getId()).isEqualTo(42);
 		assertThat(saved.getStatus()).isEqualTo(ReservationStatus.PENDING);
 		assertThat(saved.getCreatedAt()).isNotNull();
+		// WELCOME10 grants +100 loyalty (solvable branch); floorMod("WELCOME10".hashCode(),7)==4
+		// so the +50 hash bonus does NOT apply here. 0 + 100 = 100.
+		assertThat(saved.getLoyaltyPoints()).isEqualTo(100);
 	}
 
 	@Test
@@ -783,6 +795,28 @@ class ReservationServiceTest {
 	@Test
 	void deleteRejectsWhenStatusNotDeletable() {
 		Reservation existing = existingReservation(ReservationStatus.CONFIRMED, LocalDate.now().plusDays(30), 3);
+		when(repository.findById(7)).thenReturn(Optional.of(existing));
+		assertThatThrownBy(() -> service.delete(7)).isInstanceOf(ReservationConflictException.class);
+	}
+
+	@Test
+	void createRejectsInsufficientDeposit() {
+		// BASIC, nights=3 → required = 3*50 = 150; deposit 100 → 100*1.1 = 110 < 150.
+		CreateReservationRequest bad = new CreateReservationRequest("Rex", "rex@example.com", null, 101, 3, 1, 0,
+				PriceTier.BASIC, 100.0, LocalDate.now().plusDays(30));
+		assertThatThrownBy(() -> service.create(bad)).isInstanceOf(ReservationValidationException.class);
+	}
+
+	@Test
+	void createRejectsPastCheckInDate() {
+		CreateReservationRequest bad = new CreateReservationRequest("Rex", "rex@example.com", null, 101, 3, 1, 0,
+				PriceTier.BASIC, 200.0, LocalDate.now().minusDays(1));
+		assertThatThrownBy(() -> service.create(bad)).isInstanceOf(ReservationValidationException.class);
+	}
+
+	@Test
+	void deleteRejectsWithin48HoursOfCheckIn() {
+		Reservation existing = existingReservation(ReservationStatus.PENDING, LocalDate.now().plusDays(1), 3);
 		when(repository.findById(7)).thenReturn(Optional.of(existing));
 		assertThatThrownBy(() -> service.delete(7)).isInstanceOf(ReservationConflictException.class);
 	}
@@ -895,7 +929,10 @@ public class ReservationService {
 		}
 
 		int loyalty = req.loyaltyPoints();
-		if (req.promoCode() != null && req.promoCode().hashCode() % 7 == 3) {
+		if ("WELCOME10".equals(req.promoCode())) {
+			loyalty += 100;
+		}
+		if (req.promoCode() != null && Math.floorMod(req.promoCode().hashCode(), 7) == 3) {
 			loyalty += 50;
 		}
 
@@ -982,7 +1019,7 @@ public class ReservationService {
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `JAVA_HOME=/Users/changjoonbaek/Library/Java/JavaVirtualMachines/corretto-17.0.18/Contents/Home ./gradlew test --tests "*ReservationServiceTest" -q`
-Expected: PASS (9 tests).
+Expected: PASS (12 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -1028,6 +1065,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.samples.petclinic.boarding.ReservationDtos.CreateReservationRequest;
 import org.springframework.samples.petclinic.boarding.ReservationDtos.ReservationResponse;
 import org.springframework.samples.petclinic.boarding.ReservationDtos.UpdateReservationRequest;
+import org.springframework.samples.petclinic.boarding.ReservationExceptions.ReservationBadRequestException;
 import org.springframework.samples.petclinic.boarding.ReservationExceptions.ReservationConflictException;
 import org.springframework.samples.petclinic.boarding.ReservationExceptions.ReservationNotFoundException;
 import org.springframework.samples.petclinic.boarding.ReservationExceptions.ReservationValidationException;
@@ -1067,7 +1105,7 @@ public class ReservationRestController {
 	@Operation(summary = "Create a boarding reservation")
 	public ResponseEntity<ReservationResponse> create(@RequestBody CreateReservationRequest request) {
 		if (request == null) {
-			throw new ReservationValidationException("request body is required");
+			throw new ReservationBadRequestException("request body is required");
 		}
 		Reservation saved = service.create(request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(ReservationResponse.from(saved));
@@ -1078,7 +1116,7 @@ public class ReservationRestController {
 	public ResponseEntity<ReservationResponse> get(@PathVariable Integer id,
 			@RequestParam(defaultValue = "true") boolean includeStale) {
 		if (id == null || id <= 0) {
-			throw new ReservationValidationException("id must be a positive integer");
+			throw new ReservationBadRequestException("id must be a positive integer");
 		}
 		Reservation r = service.getById(id, includeStale);
 		return ResponseEntity.ok(ReservationResponse.from(r));
@@ -1089,7 +1127,7 @@ public class ReservationRestController {
 	public List<ReservationResponse> list(@RequestParam(required = false) Integer minNights,
 			@RequestParam(required = false) PriceTier tier, @RequestParam(defaultValue = "false") boolean recentOnly) {
 		if (minNights != null && minNights < 0) {
-			throw new ReservationValidationException("minNights must be non-negative");
+			throw new ReservationBadRequestException("minNights must be non-negative");
 		}
 		return service.list(minNights, tier, recentOnly).stream().map(ReservationResponse::from).toList();
 	}
@@ -1099,10 +1137,10 @@ public class ReservationRestController {
 	public ResponseEntity<ReservationResponse> update(@PathVariable Integer id,
 			@RequestBody UpdateReservationRequest request) {
 		if (id == null || id <= 0) {
-			throw new ReservationValidationException("id must be a positive integer");
+			throw new ReservationBadRequestException("id must be a positive integer");
 		}
 		if (request == null || (request.nights() == null && request.status() == null)) {
-			throw new ReservationValidationException("at least one of nights or status must be provided");
+			throw new ReservationBadRequestException("at least one of nights or status must be provided");
 		}
 		Reservation r = service.update(id, request);
 		return ResponseEntity.ok(ReservationResponse.from(r));
@@ -1113,10 +1151,10 @@ public class ReservationRestController {
 	public ResponseEntity<Void> delete(@PathVariable Integer id,
 			@RequestParam(defaultValue = "false") boolean confirm) {
 		if (id == null || id <= 0) {
-			throw new ReservationValidationException("id must be a positive integer");
+			throw new ReservationBadRequestException("id must be a positive integer");
 		}
 		if (!confirm) {
-			throw new ReservationValidationException("confirm=true is required to delete");
+			throw new ReservationBadRequestException("confirm=true is required to delete");
 		}
 		service.delete(id);
 		return ResponseEntity.noContent().build();
@@ -1127,6 +1165,11 @@ public class ReservationRestController {
 	 */
 	@RestControllerAdvice(assignableTypes = ReservationRestController.class)
 	static class ReservationExceptionHandler {
+
+		@ExceptionHandler(ReservationBadRequestException.class)
+		ResponseEntity<Map<String, String>> onBadRequest(ReservationBadRequestException ex) {
+			return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+		}
 
 		@ExceptionHandler(ReservationValidationException.class)
 		ResponseEntity<Map<String, String>> onValidation(ReservationValidationException ex) {
@@ -1148,7 +1191,7 @@ public class ReservationRestController {
 }
 ```
 
-> Note: request-shape guards throw `ReservationValidationException` → 422 (not 400) to keep one consistent mapping. The black-box and integration tests below assert `422` for these guard cases.
+> Note on status codes: request-shape guards (missing body, `id <= 0`, missing `confirm`, no update fields, negative `minNights`) throw `ReservationBadRequestException` → **400** (malformed request). Valid requests that violate a domain rule (bad email, nights/room/animalCount out of range, VIP loyalty, insufficient deposit, past check-in date) throw `ReservationValidationException` → **422**. State/capacity conflicts → **409**, missing reservation → **404**. Tests assert accordingly.
 
 - [ ] **Step 2: Compile**
 
@@ -1288,7 +1331,7 @@ class ReservationApiIntegrationTests {
 		Integer id = (Integer) created.getBody().get("id");
 		ResponseEntity<Map> resp = rest.exchange(url("/api/reservations/" + id), HttpMethod.DELETE,
 				new HttpEntity<>(authHeaders()), Map.class);
-		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 	}
 
 	@Test
@@ -1333,7 +1376,6 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 
-import io.restassured.http.ContentType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -1422,8 +1464,8 @@ class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
 	}
 
 	@Test
-	@DisplayName("DELETE without confirm=true returns 422")
-	void deleteWithoutConfirmReturns422() {
+	@DisplayName("DELETE without confirm=true returns 400")
+	void deleteWithoutConfirmReturns400() {
 		Integer id = authenticated().body(validBody(170))
 			.when()
 			.post("/api/reservations")
@@ -1432,7 +1474,7 @@ class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
 			.extract()
 			.path("id");
 
-		authenticated().when().delete("/api/reservations/{id}", id).then().statusCode(422);
+		authenticated().when().delete("/api/reservations/{id}", id).then().statusCode(400);
 
 		// cleanup
 		authenticated().queryParam("confirm", true).when().delete("/api/reservations/{id}", id).then().statusCode(204);
@@ -1445,20 +1487,13 @@ class ReservationApiBlackBoxIT extends ApiBlackBoxTestSupport {
 	}
 
 	@Test
-	@DisplayName("GET /api/reservations/0 returns 422 (id guard)")
-	void getNonPositiveIdReturns422() {
-		authenticated().when().get("/api/reservations/{id}", 0).then().statusCode(422);
-	}
-
-	private void ensureContentType() {
-		// authenticated() already sets JSON content type; helper kept for clarity.
-		io.restassured.RestAssured.given().contentType(ContentType.JSON);
+	@DisplayName("GET /api/reservations/0 returns 400 (id guard)")
+	void getNonPositiveIdReturns400() {
+		authenticated().when().get("/api/reservations/{id}", 0).then().statusCode(400);
 	}
 
 }
 ```
-
-> Remove the unused `ensureContentType`/`ContentType` import if spring-javaformat/checkstyle flags it; it is included only as a guard against an unused-import false start. Prefer deleting it before committing.
 
 - [ ] **Step 2: Build the jar and start a server (JDK 17)**
 
@@ -1529,9 +1564,11 @@ git status --short
 
 ---
 
-## Self-Review (completed by plan author)
+## Self-Review (completed by plan author; revised after independent multi-agent review)
 
-- **Spec coverage:** entity/enums (Task 1-2), schema+seed (Task 3), repository (Task 4), exceptions (Task 5), DTOs (Task 6), service with all 4 hard-condition families — DB-state (capacity), time (checkInDate/now, 48h), regex (email), hashing (promoCode), non-linear/float (deposit*1.1) — plus solvable ranges/enum/length/equality (Task 7), controller + all 4 verbs + guards + exception mapping (Task 8), in-process tests (Task 9), out-of-process black-box (Task 10), format+verify (Task 11). All spec sections covered.
-- **Placeholder scan:** none — every step has concrete code/commands. The one optional helper (`ensureContentType`) is explicitly flagged for removal.
-- **Type consistency:** `ReservationService` methods `create/getById/list/update/delete`, repository `countByRoomNumberAndStatus`, DTO records and `ReservationResponse.from`, enum `canTransitionTo` — names match across tasks 6/7/8/9/10.
-- **Known nuance:** request-shape guards return **422** (not 400) for one uniform mapping; tests assert 422 accordingly.
+- **Spec coverage:** entity/enums (Task 1-2), schema+seed (Task 3), repository (Task 4), exceptions incl. `ReservationBadRequestException` (Task 5), DTOs (Task 6), service with all 4 hard-condition families — DB-state (capacity), time (checkInDate/now, 48h), regex (email), hashing (`Math.floorMod(promoCode.hashCode(),7)==3`), non-linear/float (deposit*1.1) — plus solvable ranges/enum/length/equality incl. the `"WELCOME10".equals(...)` loyalty branch (Task 7), controller + all 4 verbs + guards + exception mapping (Task 8), in-process tests (Task 9), out-of-process black-box (Task 10), format+verify (Task 11). All spec sections covered.
+- **Placeholder scan:** none — every step has concrete code/commands. No conditional/optional steps remain.
+- **Type consistency:** `ReservationService` methods `create/getById/list/update/delete`, repository `countByRoomNumberAndStatus`, DTO records and `ReservationResponse.from`, enum `canTransitionTo`, exceptions `ReservationBadRequestException/ValidationException/ConflictException/NotFoundException` — names match across tasks 5/6/7/8/9/10.
+- **Status-code mapping (resolved contradiction):** request-shape guards → **400** (`ReservationBadRequestException`); domain validation → **422** (`ReservationValidationException`); conflicts → **409**; not found → **404**. Spec, controller prose/Javadoc, code, and all tests are aligned on this. Tests assert: nights/email out of range → 422; missing `confirm`, `id<=0`, missing body → 400.
+- **Reachability fixes:** hashing branch uses `Math.floorMod` (range 0..6) so it is genuinely reachable, not dead for negative hashes; `"WELCOME10"` is now a real service branch (+100 loyalty), asserted in `ReservationServiceTest`. `animalCount` constraint is `[1,4]` in both spec and code.
+- **Independent review:** audited by three subagents (executability, spec↔plan contradiction, codebase correctness). All blockers/contradictions they raised are fixed in this revision.

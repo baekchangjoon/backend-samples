@@ -75,16 +75,16 @@ API를 추가하되, 컨트롤러와 서비스 양쪽에:
 - **Z3 풀이 가능**
   - `nights ∈ [1,30]`
   - `roomNumber ∈ [100,499]`
-  - `animalCount ≤ 4`
+  - `animalCount ∈ [1,4]`
   - `priceTier == VIP ⇒ loyaltyPoints ≥ 500`
-  - `promoCode.equals("WELCOME10")` (할인 분기, 선택적)
+  - `promoCode.equals("WELCOME10")` → 로열티 +100 (실제 서비스 분기) 및 응답 `promoApplied=true`
   - `petName.length() ∈ [2,50]`
 - **어려움**
   - `ownerEmail.matches("^[\\w.+-]+@[\\w-]+\\.[\\w.]+$")` — 정규식
   - `depositAmount * 1.1 >= nights * tierRate` — 비선형/부동소수
   - `repository.countByRoomNumberAndStatus(roomNumber, CONFIRMED) < ROOM_CAPACITY` — DB 상태
   - `checkInDate.isAfter(LocalDate.now())` — 시간
-  - `promoCode != null && promoCode.hashCode() % 7 == 3` — 해싱(보너스 포인트 분기)
+  - `promoCode != null && Math.floorMod(promoCode.hashCode(), 7) == 3` — 해싱(보너스 +50 분기; `floorMod`라 항상 0..6 → 도달 가능)
 - 통과 시: `status=PENDING, createdAt=now`로 영속화 → 201 + `ReservationResponse`
 - 실패 시: 400/422(검증), 409(정원 초과)
 
