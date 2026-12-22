@@ -84,9 +84,9 @@ docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
 
 ## CI
 
-[`.github/workflows/petclinic-ci.yml`](.github/workflows/petclinic-ci.yml)이 `spring-petclinic/`을 Gradle과 Maven으로 빌드·테스트하고 Swagger UI 응답을 확인합니다. `spring-petclinic/` 또는 이 workflow 파일이 바뀐 push(`main`)와 PR에서만 실행됩니다. 나머지 샘플에는 CI가 없습니다.
+[`.github/workflows/petclinic-ci.yml`](.github/workflows/petclinic-ci.yml)이 `spring-petclinic/`을 Gradle과 Maven으로 빌드·테스트하고 Swagger UI 응답을 확인합니다. `spring-petclinic/` 또는 이 workflow 파일이 바뀐 `main` 대상 push와 PR에서만 실행됩니다. 나머지 샘플에는 CI가 없습니다.
 
-GitHub Actions는 저장소 루트의 `.github/workflows/`만 실행하므로, 원본에서 가져온 `spring-petclinic/.github/workflows/`의 파일 3개는 동작하지 않습니다. 그중 `ci.yml`만 위 파일로 옮겨 적용했고, `sonar.yml`과 `deploy-and-test-cluster.yml`은 적용하지 않았습니다.
+GitHub Actions는 저장소 루트의 `.github/workflows/`만 실행하므로, 원본에서 가져온 `spring-petclinic/.github/workflows/`의 파일 3개는 동작하지 않습니다. 그중 `ci.yml`만 위 파일로 복사해 적용했고, `sonar.yml`과 `deploy-and-test-cluster.yml`은 적용하지 않았습니다.
 
 ## 주의
 
