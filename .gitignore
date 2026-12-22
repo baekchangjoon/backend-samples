@@ -1,0 +1,8 @@
+.remember/
+.codegraph/
+.DS_Store
+.gradle/
+build/
+target/
+.idea/
+*.iml
