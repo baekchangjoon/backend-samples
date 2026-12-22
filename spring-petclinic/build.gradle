@@ -1,0 +1,80 @@
+plugins {
+  id 'java'
+  id 'org.springframework.boot' version '4.0.0'
+  id 'io.spring.dependency-management' version '1.1.7'
+  id 'org.graalvm.buildtools.native' version '0.11.1'
+  id 'org.cyclonedx.bom' version '3.0.2'
+}
+
+group = 'org.springframework.samples'
+version = '4.0.0-SNAPSHOT'
+
+java {
+  toolchain {
+    languageVersion = JavaLanguageVersion.of(17)
+  }
+}
+
+repositories {
+  mavenCentral()
+}
+
+ext.webjarsLocatorLiteVersion = "1.1.2"
+ext.webjarsFontawesomeVersion = "4.7.0"
+ext.webjarsBootstrapVersion = "5.3.8"
+// Pinned to 4.x; Spring Boot 4 manages Groovy 5.
+ext['groovy.version'] = "4.0.27"
+
+dependencies {
+  implementation 'org.springframework.boot:spring-boot-starter-cache'
+  implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+  implementation 'org.springframework.boot:spring-boot-starter-security'
+  implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+  implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+  implementation 'org.springframework.boot:spring-boot-starter-validation'
+  implementation 'javax.cache:cache-api'
+  implementation 'jakarta.xml.bind:jakarta.xml.bind-api'
+  implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.5'
+  implementation 'io.jsonwebtoken:jjwt-api:0.12.3'
+  implementation 'io.jsonwebtoken:jjwt-impl:0.12.3'
+  implementation 'io.jsonwebtoken:jjwt-jackson:0.12.3'
+  runtimeOnly 'org.springframework.boot:spring-boot-starter-actuator'
+  runtimeOnly "org.webjars:webjars-locator-lite:${webjarsLocatorLiteVersion}"
+  runtimeOnly "org.webjars.npm:bootstrap:${webjarsBootstrapVersion}"
+  runtimeOnly "org.webjars.npm:font-awesome:${webjarsFontawesomeVersion}"
+  runtimeOnly 'com.github.ben-manes.caffeine:caffeine'
+  runtimeOnly 'com.h2database:h2'
+  runtimeOnly 'com.mysql:mysql-connector-j'
+  runtimeOnly 'org.postgresql:postgresql'
+  developmentOnly 'org.springframework.boot:spring-boot-devtools'
+  testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+  testImplementation 'org.springframework.boot:spring-boot-starter-restclient-test'
+  testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+  testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+  testImplementation 'org.springframework.boot:spring-boot-docker-compose'
+  testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+  testImplementation 'org.testcontainers:testcontainers-mysql'
+  testImplementation 'io.rest-assured:rest-assured:5.5.1'
+}
+
+tasks.named('test') {
+  useJUnitPlatform {
+    excludeTags 'blackbox'
+  }
+}
+
+tasks.register('blackboxTest', Test) {
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform {
+    includeTags 'blackbox'
+  }
+  systemProperty 'petclinic.base-url', System.getProperty('petclinic.base-url', 'http://localhost:8080')
+  systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
+  systemProperty 'junit.jupiter.execution.parallel.mode.default', 'concurrent'
+  systemProperty 'junit.jupiter.execution.parallel.mode.classes.default', 'concurrent'
+  systemProperty 'junit.jupiter.execution.parallel.config.strategy', 'fixed'
+  systemProperty 'junit.jupiter.execution.parallel.config.fixed.parallelism', '8'
+  outputs.upToDateWhen { false }
+}
